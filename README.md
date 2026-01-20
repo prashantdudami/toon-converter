@@ -2,8 +2,19 @@
 
 **Token Optimized Object Notation** — A Python library for reducing LLM token usage by 40-60% when sending structured data.
 
+[![PyPI version](https://badge.fury.io/py/toon-token-optimizer.svg)](https://pypi.org/project/toon-token-optimizer/)
+[![PyPI Downloads](https://img.shields.io/pypi/dm/toon-token-optimizer.svg)](https://pypi.org/project/toon-token-optimizer/)
 [![Python 3.8+](https://img.shields.io/badge/python-3.8+-blue.svg)](https://www.python.org/downloads/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![GitHub stars](https://img.shields.io/github/stars/prashantdudami/toon-converter.svg)](https://github.com/prashantdudami/toon-converter/stargazers)
+
+## 📦 Installation
+
+```bash
+pip install toon-token-optimizer
+```
+
+That's it! The package has no external dependencies.
 
 ## The Problem
 
@@ -32,16 +43,14 @@ C12347|Bob|inactive
 
 **Result: 40-60% fewer tokens** for the same data.
 
-## Installation
+## 🔧 Development Installation
+
+For contributing or local development:
 
 ```bash
-# Install from PyPI (recommended)
-pip install toon-token-optimizer
-
-# Or clone the repository for development
 git clone https://github.com/prashantdudami/toon-converter.git
 cd toon-converter
-pip install -e .
+pip install -e ".[dev]"
 ```
 
 ## Quick Start
