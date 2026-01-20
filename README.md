@@ -35,15 +35,13 @@ C12347|Bob|inactive
 ## Installation
 
 ```bash
-# Clone the repository
+# Install from PyPI (recommended)
+pip install toon-token-optimizer
+
+# Or clone the repository for development
 git clone https://github.com/prashantdudami/toon-converter.git
 cd toon-converter
-
-# Install in development mode
 pip install -e .
-
-# Or install dependencies directly
-pip install -r requirements.txt
 ```
 
 ## Quick Start
