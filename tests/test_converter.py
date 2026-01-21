@@ -375,5 +375,502 @@ class TestEdgeCases:
         assert restored[0]["text"] == "line1"
 
 
+class TestMoreSpecialCharacters:
+    """Test additional special character handling."""
+
+    def test_backslash_in_value(self):
+        """Test backslash characters in values."""
+        data = [{"path": "C:\\Users\\John\\Documents", "id": "1"}]
+        toon = json_to_toon(data)
+        restored = toon_to_json(toon)
+        
+        assert restored[0]["path"] == "C:\\Users\\John\\Documents"
+
+    def test_multiple_pipes_in_value(self):
+        """Test multiple pipe characters in a single value."""
+        data = [{"formula": "a|b|c|d|e", "name": "test"}]
+        toon = json_to_toon(data)
+        restored = toon_to_json(toon)
+        
+        assert restored[0]["formula"] == "a|b|c|d|e"
+
+    def test_pipe_at_start_and_end(self):
+        """Test pipe at the beginning and end of value."""
+        data = [{"value": "|start", "other": "end|"}]
+        toon = json_to_toon(data)
+        restored = toon_to_json(toon)
+        
+        assert restored[0]["value"] == "|start"
+        assert restored[0]["other"] == "end|"
+
+    def test_only_pipes(self):
+        """Test value that is only pipes."""
+        data = [{"separator": "|||", "id": "1"}]
+        toon = json_to_toon(data)
+        restored = toon_to_json(toon)
+        
+        assert restored[0]["separator"] == "|||"
+
+    def test_tabs_in_values(self):
+        """Test tab characters in values."""
+        data = [{"formatted": "col1\tcol2\tcol3", "id": "1"}]
+        toon = json_to_toon(data)
+        restored = toon_to_json(toon)
+        
+        assert restored[0]["formatted"] == "col1\tcol2\tcol3"
+
+    def test_special_json_chars(self):
+        """Test JSON special characters in values."""
+        data = [{"json": '{"key": "value"}', "id": "1"}]
+        toon = json_to_toon(data)
+        restored = toon_to_json(toon)
+        
+        assert restored[0]["json"] == '{"key": "value"}'
+
+    def test_brackets_in_values(self):
+        """Test brackets in values."""
+        data = [{"code": "[1, 2, 3]", "regex": "(\\d+)"}]
+        toon = json_to_toon(data)
+        restored = toon_to_json(toon)
+        
+        assert restored[0]["code"] == "[1, 2, 3]"
+        assert restored[0]["regex"] == "(\\d+)"
+
+    def test_at_symbol_in_values(self):
+        """Test @ symbol in values (not at start)."""
+        data = [{"email": "test@example.com", "twitter": "@username"}]
+        toon = json_to_toon(data)
+        restored = toon_to_json(toon)
+        
+        assert restored[0]["email"] == "test@example.com"
+        assert restored[0]["twitter"] == "@username"
+
+
+class TestBooleanAndNumericTypes:
+    """Test various data type handling."""
+
+    def test_boolean_true(self):
+        """Test boolean True value."""
+        data = [{"active": True, "name": "test"}]
+        toon = json_to_toon(data)
+        
+        lines = toon.split("\n")
+        assert "True" in lines[1]
+
+    def test_boolean_false(self):
+        """Test boolean False value."""
+        data = [{"active": False, "name": "test"}]
+        toon = json_to_toon(data)
+        
+        lines = toon.split("\n")
+        assert "False" in lines[1]
+
+    def test_integer_zero(self):
+        """Test zero value."""
+        data = [{"count": 0, "name": "test"}]
+        toon = json_to_toon(data)
+        restored = toon_to_json(toon)
+        
+        assert restored[0]["count"] == "0"
+
+    def test_negative_numbers(self):
+        """Test negative numbers."""
+        data = [{"balance": -100, "temp": -32.5}]
+        toon = json_to_toon(data)
+        restored = toon_to_json(toon)
+        
+        assert restored[0]["balance"] == "-100"
+        assert restored[0]["temp"] == "-32.5"
+
+    def test_scientific_notation(self):
+        """Test scientific notation numbers."""
+        data = [{"large": 1e10, "small": 1e-10}]
+        toon = json_to_toon(data)
+        restored = toon_to_json(toon)
+        
+        assert "1" in restored[0]["large"]
+        assert "1" in restored[0]["small"]
+
+    def test_float_precision(self):
+        """Test float precision."""
+        data = [{"pi": 3.14159265359, "e": 2.71828182846}]
+        toon = json_to_toon(data)
+        restored = toon_to_json(toon)
+        
+        assert "3.14159" in restored[0]["pi"]
+        assert "2.71828" in restored[0]["e"]
+
+
+class TestExtremeEdgeCases:
+    """Test extreme edge cases."""
+
+    def test_single_field_single_row(self):
+        """Test minimal case: one field, one row."""
+        data = [{"id": "1"}]
+        toon = json_to_toon(data)
+        restored = toon_to_json(toon)
+        
+        assert toon == "@schema:id\n1"
+        assert restored[0]["id"] == "1"
+
+    def test_many_fields(self):
+        """Test object with many fields."""
+        data = [{f"field_{i}": f"value_{i}" for i in range(50)}]
+        toon = json_to_toon(data)
+        restored = toon_to_json(toon)
+        
+        assert len(restored[0]) == 50
+        assert restored[0]["field_0"] == "value_0"
+        assert restored[0]["field_49"] == "value_49"
+
+    def test_many_rows(self):
+        """Test conversion with many rows."""
+        data = [{"id": str(i), "value": f"val_{i}"} for i in range(1000)]
+        toon = json_to_toon(data)
+        restored = toon_to_json(toon)
+        
+        assert len(restored) == 1000
+        assert restored[0]["id"] == "0"
+        assert restored[999]["id"] == "999"
+
+    def test_empty_object_in_list(self):
+        """Test list containing empty object."""
+        data = [{}]
+        toon = json_to_toon(data)
+        
+        # Should handle gracefully
+        assert "@schema:" in toon
+
+    def test_all_null_values(self):
+        """Test object with all null values."""
+        data = [{"a": None, "b": None, "c": None}]
+        toon = json_to_toon(data)
+        
+        lines = toon.split("\n")
+        assert lines[1] == "||"
+
+    def test_all_empty_strings(self):
+        """Test object with all empty strings."""
+        data = [{"a": "", "b": "", "c": ""}]
+        toon = json_to_toon(data)
+        
+        lines = toon.split("\n")
+        assert lines[1] == "||"
+
+    def test_very_long_field_name(self):
+        """Test very long field names."""
+        long_name = "a" * 1000
+        data = [{long_name: "value"}]
+        toon = json_to_toon(data)
+        restored = toon_to_json(toon)
+        
+        assert long_name in restored[0]
+        assert restored[0][long_name] == "value"
+
+
+class TestWhitespaceHandling:
+    """Test whitespace handling."""
+
+    def test_leading_whitespace(self):
+        """Test values with leading whitespace."""
+        data = [{"name": "  John", "id": "1"}]
+        toon = json_to_toon(data)
+        restored = toon_to_json(toon)
+        
+        assert restored[0]["name"] == "  John"
+
+    def test_trailing_whitespace(self):
+        """Test values with trailing whitespace."""
+        data = [{"name": "John  ", "id": "1"}]
+        toon = json_to_toon(data)
+        restored = toon_to_json(toon)
+        
+        assert restored[0]["name"] == "John  "
+
+    def test_only_whitespace_value(self):
+        """Test value that is only whitespace."""
+        data = [{"spaces": "   ", "id": "1"}]
+        toon = json_to_toon(data)
+        restored = toon_to_json(toon)
+        
+        assert restored[0]["spaces"] == "   "
+
+    def test_field_name_with_spaces(self):
+        """Test field names containing spaces."""
+        data = [{"first name": "John", "last name": "Doe"}]
+        toon = json_to_toon(data)
+        restored = toon_to_json(toon)
+        
+        assert restored[0]["first name"] == "John"
+        assert restored[0]["last name"] == "Doe"
+
+
+class TestHeterogeneousData:
+    """Test handling of heterogeneous data across records."""
+
+    def test_varying_fields_across_records(self):
+        """Test records with varying fields."""
+        data = [
+            {"name": "John", "age": 30},
+            {"name": "Jane", "city": "LA"},
+            {"name": "Bob", "age": 25, "city": "NYC"},
+        ]
+        toon = json_to_toon(data)
+        restored = toon_to_json(toon)
+        
+        # All records should have all fields
+        assert len(restored) == 3
+        assert "name" in restored[0]
+        assert restored[1].get("age") is None or restored[1].get("age") == ""
+
+    def test_completely_different_schemas(self):
+        """Test records with completely different schemas."""
+        data = [
+            {"a": "1", "b": "2"},
+            {"c": "3", "d": "4"},
+        ]
+        toon = json_to_toon(data)
+        
+        lines = toon.split("\n")
+        # Schema should include all keys from all records
+        schema = lines[0]
+        assert "a" in schema
+        assert "b" in schema
+        assert "c" in schema
+        assert "d" in schema
+
+
+class TestArrayEdgeCases:
+    """Test edge cases with arrays."""
+
+    def test_array_with_null_elements(self):
+        """Test arrays containing null elements."""
+        data = [{"items": ["a", None, "b"]}]
+        toon = json_to_toon(data)
+        
+        lines = toon.split("\n")
+        # Should handle null in array
+        assert "a" in lines[1]
+        assert "b" in lines[1]
+
+    def test_array_with_empty_strings(self):
+        """Test arrays containing empty strings."""
+        data = [{"items": ["a", "", "b"]}]
+        toon = json_to_toon(data)
+        
+        lines = toon.split("\n")
+        assert "a" in lines[1]
+        assert "b" in lines[1]
+
+    def test_nested_arrays(self):
+        """Test nested arrays (array of arrays)."""
+        converter = TOONConverter(serialize_arrays=False)
+        data = [{"matrix": [[1, 2], [3, 4]]}]
+        toon = converter.json_to_toon(data)
+        
+        # Should serialize as JSON string
+        assert "[[" in toon or "1" in toon
+
+    def test_array_of_objects(self):
+        """Test array containing objects."""
+        converter = TOONConverter(serialize_arrays=False)
+        data = [{"users": [{"name": "John"}, {"name": "Jane"}]}]
+        toon = converter.json_to_toon(data)
+        
+        # Should serialize as JSON string
+        assert "name" in toon
+
+
+class TestDeepNesting:
+    """Test deeply nested structures."""
+
+    def test_five_levels_deep(self):
+        """Test 5 levels of nesting."""
+        data = [{"a": {"b": {"c": {"d": {"e": "deep"}}}}}]
+        toon = json_to_toon(data)
+        
+        lines = toon.split("\n")
+        assert lines[0] == "@schema:a.b.c.d.e"
+        assert lines[1] == "deep"
+
+    def test_mixed_nesting_depths(self):
+        """Test different nesting depths in same object."""
+        data = [{
+            "shallow": "value1",
+            "deep": {"nested": {"value": "value2"}},
+            "medium": {"value": "value3"}
+        }]
+        toon = json_to_toon(data)
+        
+        lines = toon.split("\n")
+        assert "shallow" in lines[0]
+        assert "deep.nested.value" in lines[0]
+        assert "medium.value" in lines[0]
+
+
+class TestSchemaLineFormats:
+    """Test various schema line formats in parsing."""
+
+    def test_schema_with_trailing_comma(self):
+        """Test schema line doesn't have trailing comma."""
+        data = [{"a": "1", "b": "2"}]
+        toon = json_to_toon(data)
+        
+        lines = toon.split("\n")
+        assert not lines[0].endswith(",")
+
+    def test_parse_schema_with_spaces(self):
+        """Test parsing schema that might have spaces (edge case)."""
+        toon = "@schema:name,age,city\nJohn|30|NYC"
+        result = toon_to_json(toon)
+        
+        assert result[0]["name"] == "John"
+
+
+class TestPerformanceMetrics:
+    """Test performance characteristics."""
+
+    def test_linear_scaling(self):
+        """Test that conversion time scales linearly."""
+        import time
+        
+        # Test with 100 records
+        data_100 = [{"id": str(i), "value": f"val_{i}"} for i in range(100)]
+        start = time.time()
+        json_to_toon(data_100)
+        time_100 = time.time() - start
+        
+        # Test with 1000 records
+        data_1000 = [{"id": str(i), "value": f"val_{i}"} for i in range(1000)]
+        start = time.time()
+        json_to_toon(data_1000)
+        time_1000 = time.time() - start
+        
+        # 1000 records should take roughly 10x time of 100 records (within 20x for safety)
+        assert time_1000 < time_100 * 20, "Scaling is not linear"
+
+    def test_memory_efficient(self):
+        """Test that large conversions don't cause memory issues."""
+        # Create a large dataset
+        data = [{"id": str(i), "value": "x" * 100} for i in range(10000)]
+        
+        # Should complete without memory error
+        toon = json_to_toon(data)
+        assert len(toon) > 0
+
+
+class TestRobustnessAndRecovery:
+    """Test robustness and error recovery."""
+
+    def test_parse_with_extra_newlines(self):
+        """Test parsing TOON with extra blank lines."""
+        toon = "@schema:name,age\n\nJohn|30\n\nJane|25\n\n"
+        result = toon_to_json(toon)
+        
+        # Should skip empty lines
+        assert len(result) == 2
+
+    def test_parse_with_fewer_values_than_schema(self):
+        """Test parsing row with fewer values than schema columns."""
+        toon = "@schema:name,age,city\nJohn|30"
+        result = toon_to_json(toon)
+        
+        # Should pad with None/empty
+        assert result[0]["name"] == "John"
+        assert result[0]["age"] == "30"
+
+    def test_parse_schema_only(self):
+        """Test parsing TOON with schema but no data rows."""
+        toon = "@schema:name,age,city"
+        result = toon_to_json(toon)
+        
+        assert result == []
+
+    def test_non_string_dict_values(self):
+        """Test dict values that aren't strings."""
+        data = [{"num": 42, "float": 3.14, "bool": True, "none": None}]
+        toon = json_to_toon(data)
+        restored = toon_to_json(toon)
+        
+        # All should be converted
+        assert restored[0]["num"] == "42"
+        assert "3.14" in restored[0]["float"]
+        assert restored[0]["bool"] == "True"
+        assert restored[0]["none"] is None
+
+
+class TestRealWorldScenarios:
+    """Test real-world usage scenarios."""
+
+    def test_customer_records(self):
+        """Test typical customer data."""
+        data = [
+            {
+                "customerId": "C001",
+                "firstName": "John",
+                "lastName": "Doe",
+                "email": "john.doe@email.com",
+                "status": "active",
+                "tier": "premium",
+                "createdAt": "2024-01-15T10:30:00Z"
+            },
+            {
+                "customerId": "C002",
+                "firstName": "Jane",
+                "lastName": "Smith",
+                "email": "jane.smith@email.com",
+                "status": "active",
+                "tier": "basic",
+                "createdAt": "2024-02-20T14:45:00Z"
+            }
+        ]
+        toon = json_to_toon(data)
+        restored = toon_to_json(toon)
+        
+        assert len(restored) == 2
+        assert restored[0]["customerId"] == "C001"
+        assert restored[1]["email"] == "jane.smith@email.com"
+
+    def test_api_response_data(self):
+        """Test typical API response data."""
+        data = [
+            {
+                "id": "12345",
+                "type": "transaction",
+                "amount": 99.99,
+                "currency": "USD",
+                "metadata": {"source": "web", "campaign": "summer2024"}
+            }
+        ]
+        toon = json_to_toon(data)
+        restored = toon_to_json(toon)
+        
+        # Nested objects are restored as nested structure
+        assert restored[0]["metadata"]["source"] == "web"
+        assert restored[0]["metadata"]["campaign"] == "summer2024"
+
+    def test_log_entries(self):
+        """Test log-style entries."""
+        data = [
+            {
+                "timestamp": "2024-01-15T10:30:00Z",
+                "level": "ERROR",
+                "message": "Connection failed: timeout after 30s",
+                "service": "api-gateway"
+            },
+            {
+                "timestamp": "2024-01-15T10:30:05Z",
+                "level": "INFO",
+                "message": "Retry successful",
+                "service": "api-gateway"
+            }
+        ]
+        toon = json_to_toon(data)
+        restored = toon_to_json(toon)
+        
+        assert len(restored) == 2
+        assert "timeout" in restored[0]["message"]
+
+
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])
